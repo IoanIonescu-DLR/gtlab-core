@@ -19,6 +19,8 @@
 #include "gt_structproperty.h"
 #include "gt_application.h"
 
+#include <QHash>
+
 namespace
 {
     constexpr const int MAIN_ORDER = 0;
@@ -48,38 +50,36 @@ namespace
         return ok ? order : DEFAULT_ORDER;
     }
 
-    class ScopedModelContainerSignalDisconnect
+    thread_local QHash<GtPropertyModel*, int> suppressedEntryAddedSlots;
+
+    class ScopedEntryAddedSlotSuppression
     {
     public:
-        ScopedModelContainerSignalDisconnect(
-            GtPropertyStructContainer* container,
-            GtPropertyModel* model,
-            const char* signal,
-            const char* slot
-        ) :
-            m_container(container),
-            m_model(model),
-            m_signal(signal),
-            m_slot(slot),
-            m_reconnect(QObject::disconnect(container, signal, model, slot))
+        explicit ScopedEntryAddedSlotSuppression(GtPropertyModel* model) :
+            m_model(model)
         {
+            ++suppressedEntryAddedSlots[m_model];
         }
 
-        ~ScopedModelContainerSignalDisconnect()
+        ~ScopedEntryAddedSlotSuppression()
         {
-            if (m_reconnect)
+            auto iter = suppressedEntryAddedSlots.find(m_model);
+            assert(iter != suppressedEntryAddedSlots.end());
+
+            if (--iter.value() == 0)
             {
-                QObject::connect(m_container, m_signal, m_model, m_slot);
+                suppressedEntryAddedSlots.erase(iter);
             }
         }
 
     private:
-        GtPropertyStructContainer* m_container;
         GtPropertyModel* m_model;
-        const char* m_signal;
-        const char* m_slot;
-        bool m_reconnect;
     };
+
+    bool suppressesEntryAddedSlot(GtPropertyModel* model)
+    {
+        return suppressedEntryAddedSlots.contains(model);
+    }
 
 }
 
@@ -528,10 +528,7 @@ GtPropertyModel::addNewStructContainerEntry(
                                           QObject::tr("Entry added")));
         Q_UNUSED(cmd)
 
-        ScopedModelContainerSignalDisconnect disconnectEntryAdded(
-            &container, this, SIGNAL(entryAdded(int)),
-            SLOT(onContainerEntryAdded(int))
-        );
+        ScopedEntryAddedSlotSuppression suppressEntryAdded(this);
         newEntry = &container.newEntry(entryType);
     }
 
@@ -873,6 +870,11 @@ GtPropertyModel::onContainerEntryRemoved(int idx)
 void
 GtPropertyModel::onContainerEntryAdded(int idx)
 {
+    if (suppressesEntryAddedSlot(this))
+    {
+        return;
+    }
+
     assert(m_obj);
 
     auto* container = m_obj->findPropertyContainer(m_containerId);

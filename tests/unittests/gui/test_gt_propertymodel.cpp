@@ -114,3 +114,47 @@ TEST(TestGtPropertyModel, WritableContainerAllowsModelAddAndRemove)
     EXPECT_EQ(object.environmentVars.size(), 0u);
     EXPECT_EQ(model.rowCount(), 0);
 }
+
+TEST(TestGtPropertyModel, WritableAddKeepsOtherModelsAndObserversSynchronized)
+{
+    GtCoreApplication application(
+        QCoreApplication::instance(), GtCoreApplication::AppMode::Batch
+    );
+    application.init();
+
+    TestObject object;
+    GtPropertyModel firstModel(&object);
+    GtPropertyModel secondModel(&object);
+    firstModel.setObject(&object, object.environmentVars);
+    secondModel.setObject(&object, object.environmentVars);
+
+    int entryAddedCount = 0;
+    QObject::connect(&object.environmentVars,
+                     &GtPropertyStructContainer::entryAdded,
+                     [&entryAddedCount](int) {
+        ++entryAddedCount;
+    });
+
+    auto const added = firstModel.addNewStructContainerEntry(
+        object.environmentVars,
+        QStringLiteral("EnvironmentVarsStruct")
+    );
+    ASSERT_TRUE(added.isValid());
+    ASSERT_EQ(object.environmentVars.size(), 1u);
+    ASSERT_EQ(firstModel.rowCount(), 1);
+    ASSERT_EQ(secondModel.rowCount(), 1);
+    ASSERT_EQ(entryAddedCount, 1);
+
+    object.addEnvironmentVar(QStringLiteral("PATH"),
+                             QStringLiteral("/usr/bin"));
+    ASSERT_EQ(object.environmentVars.size(), 2u);
+    ASSERT_EQ(firstModel.rowCount(), 2);
+    ASSERT_EQ(secondModel.rowCount(), 2);
+    ASSERT_EQ(entryAddedCount, 2);
+
+    firstModel.removeStructContainerEntry(firstModel.index(0, 0));
+    EXPECT_EQ(object.environmentVars.size(), 1u);
+    EXPECT_EQ(firstModel.rowCount(), 1);
+    EXPECT_EQ(secondModel.rowCount(), 1);
+    EXPECT_EQ(entryAddedCount, 2);
+}
