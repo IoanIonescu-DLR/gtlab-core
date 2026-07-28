@@ -48,6 +48,39 @@ namespace
         return ok ? order : DEFAULT_ORDER;
     }
 
+    class ScopedModelContainerSignalDisconnect
+    {
+    public:
+        ScopedModelContainerSignalDisconnect(
+            GtPropertyStructContainer* container,
+            GtPropertyModel* model,
+            const char* signal,
+            const char* slot
+        ) :
+            m_container(container),
+            m_model(model),
+            m_signal(signal),
+            m_slot(slot),
+            m_reconnect(QObject::disconnect(container, signal, model, slot))
+        {
+        }
+
+        ~ScopedModelContainerSignalDisconnect()
+        {
+            if (m_reconnect)
+            {
+                QObject::connect(m_container, m_signal, m_model, m_slot);
+            }
+        }
+
+    private:
+        GtPropertyStructContainer* m_container;
+        GtPropertyModel* m_model;
+        const char* m_signal;
+        const char* m_slot;
+        bool m_reconnect;
+    };
+
 }
 
 GtPropertyModel::GtPropertyModel(GtObject* scope,
@@ -495,6 +528,10 @@ GtPropertyModel::addNewStructContainerEntry(
                                           QObject::tr("Entry added")));
         Q_UNUSED(cmd)
 
+        ScopedModelContainerSignalDisconnect disconnectEntryAdded(
+            &container, this, SIGNAL(entryAdded(int)),
+            SLOT(onContainerEntryAdded(int))
+        );
         newEntry = &container.newEntry(entryType);
     }
 

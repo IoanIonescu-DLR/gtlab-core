@@ -1,7 +1,10 @@
 #include "datamodel/test_propertycontainerobject.h"
 
+#include "gt_coreapplication.h"
 #include "gt_propertymodel.h"
 #include "gt_propertystructcontainer.h"
+
+#include <QCoreApplication>
 
 #include "gtest/gtest.h"
 
@@ -44,6 +47,11 @@ TEST(TestGtPropertyModel, ReadOnlyContainerMarksInitialAndInsertedRows)
 
 TEST(TestGtPropertyModel, ReadOnlyContainerRejectsModelAddAndRemove)
 {
+    GtCoreApplication application(
+        QCoreApplication::instance(), GtCoreApplication::AppMode::Batch
+    );
+    application.init();
+
     TestObject object;
     markReadOnly(object);
     object.addEnvironmentVar(QStringLiteral("PATH"),
@@ -78,6 +86,31 @@ TEST(TestGtPropertyModel, ReadOnlyContainerAllowsOwnerReconciliation)
     ASSERT_EQ(model.rowCount(), 1);
 
     object.environmentVars.removeEntry(object.environmentVars.begin());
+    EXPECT_EQ(object.environmentVars.size(), 0u);
+    EXPECT_EQ(model.rowCount(), 0);
+}
+
+TEST(TestGtPropertyModel, WritableContainerAllowsModelAddAndRemove)
+{
+    GtCoreApplication application(
+        QCoreApplication::instance(), GtCoreApplication::AppMode::Batch
+    );
+    application.init();
+
+    TestObject object;
+
+    GtPropertyModel model(&object);
+    model.setObject(&object, object.environmentVars);
+
+    auto const added = model.addNewStructContainerEntry(
+        object.environmentVars,
+        QStringLiteral("EnvironmentVarsStruct")
+    );
+    ASSERT_TRUE(added.isValid());
+    ASSERT_EQ(object.environmentVars.size(), 1u);
+    ASSERT_EQ(model.rowCount(), 1);
+
+    model.removeStructContainerEntry(added);
     EXPECT_EQ(object.environmentVars.size(), 0u);
     EXPECT_EQ(model.rowCount(), 0);
 }

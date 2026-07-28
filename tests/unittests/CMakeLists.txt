@@ -71,3 +71,32 @@ target_link_libraries(GTlabUnitTest PRIVATE
 
 include(GoogleTest)
 gtest_discover_tests(GTlabUnitTest TEST_PREFIX "Core." DISCOVERY_MODE PRE_TEST)
+
+add_executable(GTlabPropertyContainerWidgetTest
+    widget_tests/test_gt_propertycontainerwidget.cpp
+    ${CMAKE_SOURCE_DIR}/src/app/dock_widgets/properties/gt_propertycontainerwidget.cpp
+)
+set_target_properties(GTlabPropertyContainerWidgetTest PROPERTIES AUTOMOC ON)
+
+target_compile_definitions(GTlabPropertyContainerWidgetTest PRIVATE
+    GT_MODULE_ID="Unittests"
+    "GT_LOG_USE_QT_BINDINGS"
+)
+target_include_directories(GTlabPropertyContainerWidgetTest PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src/app/dock_widgets/properties
+)
+target_link_libraries(GTlabPropertyContainerWidgetTest PRIVATE
+    GTlab::Core
+    GTlab::Gui
+    GTlab::DataProcessor
+    Qt${QT_VERSION_MAJOR}::Widgets
+    gtest
+    gmock
+    mpark::variant
+)
+
+gtest_discover_tests(GTlabPropertyContainerWidgetTest
+    TEST_PREFIX "Gui."
+    DISCOVERY_MODE PRE_TEST
+)
