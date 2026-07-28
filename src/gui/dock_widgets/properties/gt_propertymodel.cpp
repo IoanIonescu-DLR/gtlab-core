@@ -472,6 +472,11 @@ GtPropertyModel::addNewStructContainerEntry(
         GtPropertyStructContainer& container,
         const QString& entryType)
 {
+    if (container.getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
+        return {};
+    }
+
     if (!container.allowedTypes().contains(entryType))
     {
         // invalid entry type
@@ -529,6 +534,11 @@ GtPropertyModel::removeStructContainerEntry(const QModelIndex& index)
     if (!container)
     {
         gtWarning() << tr("container not found!");
+        return;
+    }
+
+    if (container->getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
         return;
     }
 
@@ -846,6 +856,12 @@ GtPropertyModel::onContainerEntryAdded(int idx)
                                        container->entryPrefix(),
                                        this);
     cat->setIsContainer(true);
+
+    if (container->getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
+        cat->setIsReadOnly(true);
+    }
+
     m_properties.insert(idx, cat);
 
     foreach (GtAbstractProperty* pChild, entry.properties())
