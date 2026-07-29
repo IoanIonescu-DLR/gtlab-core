@@ -102,6 +102,11 @@ GtPropertyContainerWidget::addNewEntry()
         return;
     }
 
+    if (container->getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
+        return;
+    }
+
     // only single type allows. add default entry
     if (m_allowedTypes.size() == 1)
     {
@@ -176,6 +181,11 @@ void
 GtPropertyContainerWidget::addNewEntry(GtPropertyStructContainer& container,
                                        const QString& entryType)
 {
+    if (container.getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
+        return;
+    }
+
     QString newId;
 
     if (container.type() == GtPropertyStructContainer::Associative)

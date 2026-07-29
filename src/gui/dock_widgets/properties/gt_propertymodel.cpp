@@ -19,6 +19,8 @@
 #include "gt_structproperty.h"
 #include "gt_application.h"
 
+#include <QHash>
+
 namespace
 {
     constexpr const int MAIN_ORDER = 0;
@@ -46,6 +48,37 @@ namespace
 
         // If parsing failed, return 1; otherwise return the parsed integer
         return ok ? order : DEFAULT_ORDER;
+    }
+
+    thread_local QHash<GtPropertyModel*, int> suppressedEntryAddedSlots;
+
+    class ScopedEntryAddedSlotSuppression
+    {
+    public:
+        explicit ScopedEntryAddedSlotSuppression(GtPropertyModel* model) :
+            m_model(model)
+        {
+            ++suppressedEntryAddedSlots[m_model];
+        }
+
+        ~ScopedEntryAddedSlotSuppression()
+        {
+            auto iter = suppressedEntryAddedSlots.find(m_model);
+            assert(iter != suppressedEntryAddedSlots.end());
+
+            if (--iter.value() == 0)
+            {
+                suppressedEntryAddedSlots.erase(iter);
+            }
+        }
+
+    private:
+        GtPropertyModel* m_model;
+    };
+
+    bool suppressesEntryAddedSlot(GtPropertyModel* model)
+    {
+        return suppressedEntryAddedSlots.contains(model);
     }
 
 }
@@ -472,6 +505,11 @@ GtPropertyModel::addNewStructContainerEntry(
         GtPropertyStructContainer& container,
         const QString& entryType)
 {
+    if (container.getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
+        return {};
+    }
+
     if (!container.allowedTypes().contains(entryType))
     {
         // invalid entry type
@@ -490,6 +528,7 @@ GtPropertyModel::addNewStructContainerEntry(
                                           QObject::tr("Entry added")));
         Q_UNUSED(cmd)
 
+        ScopedEntryAddedSlotSuppression suppressEntryAdded(this);
         newEntry = &container.newEntry(entryType);
     }
 
@@ -529,6 +568,11 @@ GtPropertyModel::removeStructContainerEntry(const QModelIndex& index)
     if (!container)
     {
         gtWarning() << tr("container not found!");
+        return;
+    }
+
+    if (container->getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
         return;
     }
 
@@ -826,6 +870,11 @@ GtPropertyModel::onContainerEntryRemoved(int idx)
 void
 GtPropertyModel::onContainerEntryAdded(int idx)
 {
+    if (suppressesEntryAddedSlot(this))
+    {
+        return;
+    }
+
     assert(m_obj);
 
     auto* container = m_obj->findPropertyContainer(m_containerId);
@@ -846,6 +895,12 @@ GtPropertyModel::onContainerEntryAdded(int idx)
                                        container->entryPrefix(),
                                        this);
     cat->setIsContainer(true);
+
+    if (container->getFlags() & GtPropertyStructContainer::ReadOnly)
+    {
+        cat->setIsReadOnly(true);
+    }
+
     m_properties.insert(idx, cat);
 
     foreach (GtAbstractProperty* pChild, entry.properties())
