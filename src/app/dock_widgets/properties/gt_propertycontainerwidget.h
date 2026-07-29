@@ -36,6 +36,8 @@ public:
                               QWidget* parent = nullptr);
 
 private:
+    friend class GtPropertyContainerWidgetTestAccess;
+
     /**
      * @brief Pointer to current selected object.
      */
