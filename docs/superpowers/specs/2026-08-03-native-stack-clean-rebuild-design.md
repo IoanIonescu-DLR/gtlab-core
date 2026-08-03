@@ -28,7 +28,7 @@ The strict sequential order is:
 
 1. HDF5
 2. GenH5, using the installed HDF5 package
-3. GTlab Core, using the installed GenH5 package
+3. GTlab Core, with its current HDF5 integration disabled
 4. IntelliGraph, using the installed GTlab Core package
 5. Python Module, using the installed GTlab Core package and the selected Python interpreter
 6. Python Node Module, using the installed IntelliGraph and Python Module packages
@@ -50,13 +50,13 @@ The fresh configurations reproduce the current intentional project options:
 
 - HDF5: static libraries, tests/tools/examples/language bindings disabled, utilities enabled
 - GenH5: unit tests disabled
-- GTlab Core: unit tests enabled and test modules disabled
+- GTlab Core: HDF5 integration disabled, unit tests enabled, and test modules disabled
 - IntelliGraph: unit tests disabled
 - Python Module: `BUILD_TESTING=ON`, unit tests disabled
 - Python Node Module: unit tests disabled
 - ExecUnits: unit tests enabled
 
-Explicit package directory hints will be supplied where the current configurations require them, including HDF5, Qt, GenH5, GTlabIntelliGraph, and GTlabPython.
+Explicit package directory hints will be supplied where the current configurations require them, including HDF5, Qt, GTlab, GenH5, GTlabIntelliGraph, and GTlabPython. GenH5 remains a separately rebuilt workspace dependency, although the current GTlab Core configuration does not consume it while `BUILD_WITH_HDF5=OFF`.
 
 ## Execution Procedure
 
@@ -92,4 +92,3 @@ The rebuild is complete when:
 4. Downstream projects resolve the freshly installed upstream packages.
 5. Final installed-artifact checks pass.
 6. Source repository status is clean, except for this committed design document in GTlab Core.
-
