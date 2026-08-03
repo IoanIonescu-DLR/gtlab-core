@@ -13,12 +13,25 @@
 #include "gt_stringproperty.h"
 #include "gt_structproperty.h"
 
-// Test the two production add paths without widening the widget's API.
-#define private public
 #include "gt_propertycontainerwidget.h"
-#undef private
 
 #include "gtest/gtest.h"
+
+class GtPropertyContainerWidgetTestAccess
+{
+public:
+    static void addNewEntry(GtPropertyContainerWidget& widget)
+    {
+        widget.addNewEntry();
+    }
+
+    static void addNewEntry(GtPropertyContainerWidget& widget,
+                            GtPropertyStructContainer& container,
+                            const QString& entryType)
+    {
+        widget.addNewEntry(container, entryType);
+    }
+};
 
 namespace
 {
@@ -55,7 +68,7 @@ TEST(TestGtPropertyContainerWidget, ReadOnlyContainerRejectsButtonAddPath)
     markReadOnly(object);
     GtPropertyContainerWidget widget(&object, object.environmentVars);
 
-    widget.addNewEntry();
+    GtPropertyContainerWidgetTestAccess::addNewEntry(widget);
     EXPECT_EQ(object.environmentVars.size(), 0u);
 }
 
@@ -65,8 +78,11 @@ TEST(TestGtPropertyContainerWidget, ReadOnlyContainerRejectsTypedAddPath)
     markReadOnly(object);
     GtPropertyContainerWidget widget(&object, object.environmentVars);
 
-    widget.addNewEntry(object.environmentVars,
-                       QStringLiteral("EnvironmentVarsStruct"));
+    GtPropertyContainerWidgetTestAccess::addNewEntry(
+        widget,
+        object.environmentVars,
+        QStringLiteral("EnvironmentVarsStruct")
+    );
     EXPECT_EQ(object.environmentVars.size(), 0u);
 }
 
@@ -75,7 +91,7 @@ TEST(TestGtPropertyContainerWidget, WritableContainerAllowsButtonAddPath)
     PropertyContainerObject object;
     GtPropertyContainerWidget widget(&object, object.environmentVars);
 
-    widget.addNewEntry();
+    GtPropertyContainerWidgetTestAccess::addNewEntry(widget);
 
     EXPECT_EQ(object.environmentVars.size(), 1u);
 }
