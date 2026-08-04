@@ -495,16 +495,24 @@ Expected: `Build/qt6-msvc/execunits/GteuExecUnitsUnitTests.exe` exists.
 $savedPath = $env:PATH
 $savedPlatform = $env:QT_QPA_PLATFORM
 $savedPluginPath = $env:QT_QPA_PLATFORM_PLUGIN_PATH
+$savedPythonHomeExists = Test-Path Env:PYTHONHOME
+$savedPythonHome = $env:PYTHONHOME
 try {
     $env:PATH = "$buildRoot/execunits;$installRoot/bin;$installRoot/bin/modules;$qtRoot/bin;$pythonRoot;$savedPath"
     $env:QT_QPA_PLATFORM = 'offscreen'
     $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$qtRoot/plugins/platforms"
+    $env:PYTHONHOME = $pythonRoot
     ctest --test-dir "$buildRoot/execunits" -C Release --output-on-failure
     if ($LASTEXITCODE -ne 0) { throw "ExecUnits CTest failed with exit code $LASTEXITCODE" }
 } finally {
     $env:PATH = $savedPath
     $env:QT_QPA_PLATFORM = $savedPlatform
     $env:QT_QPA_PLATFORM_PLUGIN_PATH = $savedPluginPath
+    if ($savedPythonHomeExists) {
+        $env:PYTHONHOME = $savedPythonHome
+    } else {
+        Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+    }
 }
 ```
 
@@ -552,7 +560,16 @@ Get-Item -LiteralPath $expectedArtifacts | Select-Object FullName,Length,LastWri
 
 Expected: seven fresh caches and all eight key installed artifacts exist.
 
-- [ ] **Step 2: Run an isolated installed GTlabConsole startup smoke check**
+- [ ] **Step 2: Deploy the Qt runtime for the installed GTlab application**
+
+```powershell
+& "$qtRoot/bin/windeployqt.exe" --force --release --qmldir "$sourceRoot/gtlab-core/src/resources/qml" --dir "$installRoot/bin" "$installRoot/bin/GTlab.exe"
+if ($LASTEXITCODE -ne 0) { throw "windeployqt failed with exit code $LASTEXITCODE" }
+```
+
+Expected: `windeployqt` exits 0 and refreshes the required Qt runtime files in `Bin/bin`. `qopensslbackend` and OpenSSL runtime files are optional for OpenSSL-specific behavior; ordinary TLS can use the Windows Schannel backend.
+
+- [ ] **Step 3: Run an isolated installed GTlabConsole startup smoke check**
 
 ```powershell
 $smokeRoot = 'C:/Users/ione_ia/AppData/Local/Temp/gtlab-native-stack-rebuild-20260803/smoke-' + [guid]::NewGuid().ToString('N')
@@ -571,12 +588,15 @@ $savedLocalAppData = $env:LOCALAPPDATA
 $savedPath = $env:PATH
 $savedPlatform = $env:QT_QPA_PLATFORM
 $savedPluginPath = $env:QT_QPA_PLATFORM_PLUGIN_PATH
+$savedPythonHomeExists = Test-Path Env:PYTHONHOME
+$savedPythonHome = $env:PYTHONHOME
 try {
     $env:APPDATA = $smokeRoaming
     $env:LOCALAPPDATA = $smokeLocal
     $env:PATH = "$installRoot/bin;$installRoot/bin/modules;$qtRoot/bin;$pythonRoot;$savedPath"
     $env:QT_QPA_PLATFORM = 'offscreen'
     $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$qtRoot/plugins/platforms"
+    $env:PYTHONHOME = $pythonRoot
     & "$installRoot/bin/GTlabConsole.exe" --help
     if ($LASTEXITCODE -ne 0) { throw "Installed GTlabConsole startup failed with exit code $LASTEXITCODE" }
 } finally {
@@ -585,12 +605,17 @@ try {
     $env:PATH = $savedPath
     $env:QT_QPA_PLATFORM = $savedPlatform
     $env:QT_QPA_PLATFORM_PLUGIN_PATH = $savedPluginPath
+    if ($savedPythonHomeExists) {
+        $env:PYTHONHOME = $savedPythonHome
+    } else {
+        Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+    }
 }
 ```
 
 Expected: the installed console starts with isolated settings, prints help, and exits 0 without a module-load crash.
 
-- [ ] **Step 3: Confirm all source repositories remain clean**
+- [ ] **Step 4: Confirm all source repositories remain clean**
 
 ```powershell
 foreach ($repo in $repos) {
@@ -606,6 +631,6 @@ if ($LASTEXITCODE -ne 0) { throw 'GTlab Core documentation has whitespace errors
 
 Expected: all seven repositories are clean and `git diff --check` exits 0.
 
-- [ ] **Step 4: Report the rebuild result**
+- [ ] **Step 5: Report the rebuild result**
 
 Record the seven source commits printed in Task 1, configure/build/install outcomes, GTlab Core `735/735`, ExecUnits `10/10`, installed artifact paths, and isolated GTlabConsole smoke result. If any task stopped early, report the first failing command and leave its fresh build directory intact for diagnosis.
