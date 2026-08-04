@@ -39,3 +39,6 @@ src/gui/_resources_qml_qml_qmlcache.qrc
 docs/doxygen
 docs/html
 docs/user/html/
+
+# Local agent planning artifacts
+/docs/superpowers/
